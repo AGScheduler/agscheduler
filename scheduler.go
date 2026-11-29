@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/rpc"
-	"reflect"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -477,7 +476,6 @@ func (s *Scheduler) _runJobWithContext(parentCtx context.Context, j Job) {
 		return
 	}
 
-	f := reflect.ValueOf(fPkg.Func)
 	slog.Info(fmt.Sprintf("Job `%s` is running, next run time: `%s`", j.FullName(), j.NextRunTimeWithTimezone().String()))
 
 	timeout, err := j.timeoutDuration()
@@ -520,8 +518,7 @@ func (s *Scheduler) _runJobWithContext(parentCtx context.Context, j Job) {
 			ch <- res
 		}()
 
-		rValues := f.Call([]reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(j)})
-		res.result = rValues[0].Interface().(string)
+		res.result = fPkg.Func(ctx, j)
 	}()
 
 	select {
