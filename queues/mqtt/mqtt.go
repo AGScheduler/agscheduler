@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"runtime/debug"
+	"strings"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 
@@ -21,9 +22,12 @@ const (
 // Queue jobs in MQTT.
 // History jobs are not supported.
 type MqttQueue struct {
-	Cli         mqtt.Client
+	Cli mqtt.Client
+	// Shared subscription prefix in the form `$share/<group>/`.
 	TopicPrefix string
-	Topic       string
+	// Topic filter after the shared subscription group.
+	// It is also used as the publish Topic.
+	Topic string
 
 	size int
 	jobC chan agscheduler.QueueMessage
@@ -46,7 +50,7 @@ func (q *MqttQueue) Init(ctx context.Context) error {
 	q.ctx = ctx
 	q.jobC = make(chan agscheduler.QueueMessage, q.size)
 
-	topic, err := url.JoinPath(q.TopicPrefix, q.Topic)
+	topic, err := mqttSharedSubscriptionTopic(q.TopicPrefix, q.Topic)
 	if err != nil {
 		return err
 	}
@@ -75,6 +79,27 @@ func (q *MqttQueue) CountJobs() (int, error) {
 
 func (q *MqttQueue) Clear() error {
 	return nil
+}
+
+func mqttSharedSubscriptionTopic(prefix, topic string) (string, error) {
+	subscriptionTopic, err := url.JoinPath(prefix, topic)
+	if err != nil {
+		return "", err
+	}
+
+	const sharedPrefix = "$share/"
+	if !strings.HasPrefix(subscriptionTopic, sharedPrefix) {
+		return "", fmt.Errorf("MQTT TopicPrefix must use shared subscription format `$share/<group>/`")
+	}
+	group, topicFilter, ok := strings.Cut(strings.TrimPrefix(subscriptionTopic, sharedPrefix), "/")
+	if !ok || group == "" || topicFilter == "" {
+		return "", fmt.Errorf("MQTT shared subscription must have the form `$share/<group>/<topic filter>`")
+	}
+	if strings.ContainsAny(group, "+#") {
+		return "", fmt.Errorf("MQTT shared subscription group `%s` contains invalid wildcard", group)
+	}
+
+	return subscriptionTopic, nil
 }
 
 func (q *MqttQueue) handleMessage(c mqtt.Client, msg mqtt.Message) {
