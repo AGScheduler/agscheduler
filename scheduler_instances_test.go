@@ -14,13 +14,11 @@ func TestSchedulerAcquireJobInstanceAtomic(t *testing.T) {
 	const attempts = 100
 	results := make(chan bool, attempts)
 	var wg sync.WaitGroup
-	for i := 0; i < attempts; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range attempts {
+		wg.Go(func() {
 			ok, _ := s.acquireJobInstance(key, 1)
 			results <- ok
-		}()
+		})
 	}
 	wg.Wait()
 	close(results)

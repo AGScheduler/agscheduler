@@ -1,7 +1,6 @@
 package services
 
 import (
-	"context"
 	"net/http"
 	"net/rpc"
 	"testing"
@@ -32,8 +31,7 @@ func TestClusterService(t *testing.T) {
 	cnMain := &agscheduler.ClusterNode{
 		EndpointMain: "127.0.0.1:36380",
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err = scheduler.SetClusterNode(ctx, cnMain)
 	assert.NoError(t, err)
 

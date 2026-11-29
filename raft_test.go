@@ -14,7 +14,7 @@ func newRaftTestNode(endpoint string, nodeCount int) *ClusterNode {
 		Endpoint:     endpoint,
 		Mode:         "HA",
 	}
-	for i := 0; i < nodeCount; i++ {
+	for i := range nodeCount {
 		cn.registerNode(&ClusterNode{
 			EndpointMain: endpoint,
 			Endpoint:     fmt.Sprintf("node-%d", i),
@@ -99,7 +99,7 @@ func TestRaftConcurrentRequestVote(t *testing.T) {
 	const requests = 100
 	replies := make(chan VoteReply, requests)
 	var wg sync.WaitGroup
-	for i := 0; i < requests; i++ {
+	for i := range requests {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()

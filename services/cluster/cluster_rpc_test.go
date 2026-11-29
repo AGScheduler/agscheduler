@@ -1,7 +1,6 @@
 package services
 
 import (
-	"context"
 	"encoding/gob"
 	"net/rpc"
 	"testing"
@@ -29,8 +28,7 @@ func testClusterRPC(t *testing.T, c *rpc.Client) {
 func TestClusterRPCServicesAreIsolated(t *testing.T) {
 	gob.Register(map[string]any{})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	start := func(endpoint, endpointGRPC, endpointHTTP string) *clusterRPCService {
 		t.Helper()

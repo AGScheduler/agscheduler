@@ -219,8 +219,7 @@ func TestSchedulerSetClusterNode(t *testing.T) {
 	s := &agscheduler.Scheduler{}
 	assert.Nil(t, agscheduler.GetClusterNode(s))
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	cn := getClusterNode()
 	err := s.SetClusterNode(ctx, cn)
 	assert.NoError(t, err)
@@ -232,8 +231,7 @@ func TestSchedulerSetBroker(t *testing.T) {
 	s := &agscheduler.Scheduler{}
 	assert.Nil(t, agscheduler.GetBroker(s))
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	brk := &agscheduler.Broker{}
 	err := s.SetBroker(ctx, brk)
 	assert.NoError(t, err)
@@ -559,8 +557,7 @@ func TestSchedulerBrokerSkipsUnregisteredQueuedJob(t *testing.T) {
 	)
 
 	s := getSchedulerWithStore(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	brk := getBroker()
 	err := s.SetBroker(ctx, brk)
@@ -602,8 +599,7 @@ func TestSchedulerScheduleJobLocal(t *testing.T) {
 	s := getSchedulerWithStore(t)
 	j := getJob()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetClusterNode(ctx, cn)
 	assert.NoError(t, err)
 	_, err = s.AddJob(j)
@@ -618,8 +614,7 @@ func TestSchedulerScheduleJobRemote(t *testing.T) {
 	s := getSchedulerWithStore(t)
 	j := getJob()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetClusterNode(ctx, cn)
 	assert.NoError(t, err)
 	_, err = s.AddJob(j)
@@ -636,8 +631,7 @@ func TestSchedulerScheduleJobClusterQueueNotExist(t *testing.T) {
 	defer s.Stop()
 	j := getJob()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetClusterNode(ctx, cn)
 	assert.NoError(t, err)
 	j.Queues = []string{"other"}
@@ -656,8 +650,7 @@ func TestSchedulerScheduleJobBrokerQueue(t *testing.T) {
 	s := getSchedulerWithStore(t)
 	j := getJob()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetBroker(ctx, brk)
 	assert.NoError(t, err)
 	_, err = s.AddJob(j)
@@ -673,8 +666,7 @@ func TestSchedulerScheduleJobBrokerQueueNotExist(t *testing.T) {
 	s := getSchedulerWithStore(t)
 	j := getJob()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetBroker(ctx, brk)
 	assert.NoError(t, err)
 	_, err = s.AddJob(j)
@@ -847,8 +839,7 @@ func TestSchedulerShutdownWaitsForBrokerWorker(t *testing.T) {
 	)
 
 	s := getSchedulerWithStore(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetBroker(ctx, getBroker())
 	assert.NoError(t, err)
 
@@ -1010,8 +1001,7 @@ func TestInfo(t *testing.T) {
 	rec := getRecorder()
 	cn := getClusterNode()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := s.SetClusterNode(ctx, cn)
 	assert.NoError(t, err)
 	err = s.SetBroker(ctx, brk)

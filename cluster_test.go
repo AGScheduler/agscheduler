@@ -58,8 +58,7 @@ func TestClusterNodeToNode(t *testing.T) {
 }
 
 func TestClusterInit(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	cn := &ClusterNode{}
 	cn.Mode = "HA"
@@ -90,7 +89,7 @@ func TestClusterNodeMapCopyReusesGobCodec(t *testing.T) {
 	cn := getClusterNode()
 	cn.registerNode(cn)
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		queue := fmt.Sprintf("queue-%d", i)
 		cn.nodeMapM.Lock()
 		cn.nodeMap[cn.Endpoint]["queue"] = queue
@@ -127,7 +126,7 @@ func TestClusterNodeMapCopyConcurrent(t *testing.T) {
 			defer wg.Done()
 
 			wantQueue := fmt.Sprintf("queue-%d", i)
-			for j := 0; j < iterations; j++ {
+			for range iterations {
 				copied := cn.NodeMapCopy()
 				if got := copied[cn.Endpoint]["queue"]; got != wantQueue {
 					errCh <- fmt.Errorf("node %d copied queue %v, want %s", i, got, wantQueue)
@@ -205,8 +204,7 @@ func TestClusterHeartbeat(t *testing.T) {
 	cn := getClusterNode()
 	cn.SetEndpointMain("127.0.0.1:36680")
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go cn.heartbeat(ctx)
 
 	time.Sleep(200 * time.Millisecond)
@@ -226,8 +224,7 @@ func TestClusterCheckNode(t *testing.T) {
 
 	assert.Equal(t, true, cn.NodeMapCopy()[endpoint]["health"].(bool))
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go cn.checkNode(ctx)
 	time.Sleep(700 * time.Millisecond)
 
@@ -267,8 +264,7 @@ func TestClusterRegisterNodeRemote(t *testing.T) {
 	cn := getClusterNode()
 	cn.SetEndpointMain("127.0.0.1:36680")
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	err := cn.RegisterNodeRemote(ctx)
 	assert.NoError(t, err)
 

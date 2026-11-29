@@ -1,7 +1,6 @@
 package services
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -16,8 +15,7 @@ import (
 func TestRaft(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	store := &stores.MemoryStore{}
 

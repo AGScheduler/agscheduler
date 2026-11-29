@@ -290,7 +290,7 @@ func checkCoreRuntime(root string) {
 		"github.com/sony/sonyflake":       {},
 		"github.com/sony/sonyflake/types": {},
 	}
-	for _, dependency := range strings.Fields(string(output)) {
+	for dependency := range strings.FieldsSeq(string(output)) {
 		firstComponent := dependency
 		if index := strings.IndexByte(firstComponent, '/'); index >= 0 {
 			firstComponent = firstComponent[:index]

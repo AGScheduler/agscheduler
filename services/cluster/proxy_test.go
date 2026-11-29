@@ -1,7 +1,6 @@
 package services
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -23,8 +22,7 @@ import (
 func TestClusterProxy(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	schedulerMain := &agscheduler.Scheduler{}
 

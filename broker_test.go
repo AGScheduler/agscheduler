@@ -3,6 +3,7 @@ package agscheduler
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,9 +117,7 @@ func preserveFuncMap(t *testing.T) {
 
 	funcMapM.RLock()
 	original := make(map[string]FuncPkg, len(FuncMap))
-	for name, pkg := range FuncMap {
-		original[name] = pkg
-	}
+	maps.Copy(original, FuncMap)
 	funcMapM.RUnlock()
 
 	t.Cleanup(func() {
@@ -242,8 +241,7 @@ func TestBrokerWaitsForSchedulerStart(t *testing.T) {
 	broker := &Broker{Queues: map[string]QueuePkg{
 		"default": {Queue: queue, Workers: 1},
 	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	assert.NoError(t, scheduler.SetBroker(ctx, broker))
 
 	scheduler.Stop()
@@ -299,8 +297,7 @@ func TestBrokerDefaultWorkerCount(t *testing.T) {
 	broker := &Broker{Queues: map[string]QueuePkg{
 		"default": {Queue: queue},
 	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	assert.NoError(t, scheduler.SetBroker(ctx, broker))
 
 	assert.Equal(t, 2, scheduler.broker.Queues["default"].Workers)
@@ -316,8 +313,7 @@ func TestBrokerStartsWhenBoundToRunningScheduler(t *testing.T) {
 	broker := &Broker{Queues: map[string]QueuePkg{
 		"default": {Queue: queue, Workers: 1},
 	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	assert.NoError(t, scheduler.SetBroker(ctx, broker))
 
 	broker.workersM.Lock()
@@ -338,8 +334,7 @@ func TestBrokerAcknowledgesAfterJobCompletion(t *testing.T) {
 	broker := &Broker{Queues: map[string]QueuePkg{
 		"default": {Queue: queue, Workers: 1},
 	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	assert.NoError(t, scheduler.SetBroker(ctx, broker))
 
 	job, err := scheduler.AddJob(Job{
@@ -407,8 +402,7 @@ func TestBrokerNacksMessageInterruptedByShutdown(t *testing.T) {
 	broker := &Broker{Queues: map[string]QueuePkg{
 		"default": {Queue: queue, Workers: 1},
 	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	assert.NoError(t, scheduler.SetBroker(ctx, broker))
 
 	job, err := scheduler.AddJob(Job{

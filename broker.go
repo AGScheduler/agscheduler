@@ -89,8 +89,7 @@ func (b *Broker) init(ctx context.Context) error {
 
 func closeQueues(queues []namedQueue) error {
 	var errs []error
-	for i := len(queues) - 1; i >= 0; i-- {
-		queue := queues[i]
+	for _, queue := range slices.Backward(queues) {
 		closer, ok := queue.queue.(QueueCloser)
 		if !ok {
 			continue

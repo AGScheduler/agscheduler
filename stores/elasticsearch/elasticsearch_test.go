@@ -51,7 +51,7 @@ func TestElasticsearchStoreReturnsAllJobs(t *testing.T) {
 	assert.True(t, nextRunTime.IsZero())
 
 	start := time.Now().UTC().Truncate(time.Second).Add(time.Minute)
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		assert.NoError(t, store.AddJob(agscheduler.Job{
 			Id:          fmt.Sprintf("job-%02d", i),
 			Name:        fmt.Sprintf("Job %d", i),

@@ -97,7 +97,7 @@ func RunQueue(t *testing.T, brk *agscheduler.Broker) {
 	defer cancel()
 	assert.NoError(t, s.SetBroker(ctx, brk))
 
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		job := agscheduler.Job{
 			Name:    "Job" + strconv.Itoa(i+1),
 			Type:    agscheduler.JOB_TYPE_DATETIME,

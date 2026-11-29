@@ -205,10 +205,10 @@ func esMappings() *types.TypeMapping {
 func jobSort() []types.SortCombinations {
 	return []types.SortCombinations{
 		&types.SortOptions{SortOptions: map[string]types.FieldSort{
-			"next_run_time": {Order: ptr(sortorder.Asc)},
+			"next_run_time": {Order: new(sortorder.Asc)},
 		}},
 		&types.SortOptions{SortOptions: map[string]types.FieldSort{
-			"job_id": {Order: ptr(sortorder.Asc)},
+			"job_id": {Order: new(sortorder.Asc)},
 		}},
 	}
 }
@@ -219,8 +219,4 @@ func jobFromHit(hit types.Hit) (agscheduler.Job, error) {
 		return agscheduler.Job{}, err
 	}
 	return agscheduler.JobUnmarshal(d.Data)
-}
-
-func ptr[T any](value T) *T {
-	return &value
 }

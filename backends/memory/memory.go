@@ -95,10 +95,6 @@ func slicePage(page, pageSize, total int) (sliceStart, sliceEnd int) {
 		return 0, 0
 	}
 	sliceStart = (page - 1) * pageSize
-	sliceEnd = sliceStart + pageSize
-
-	if sliceEnd > total {
-		sliceEnd = total
-	}
+	sliceEnd = min(sliceStart+pageSize, total)
 	return sliceStart, sliceEnd
 }

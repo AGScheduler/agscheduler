@@ -1,7 +1,6 @@
 package convert_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -83,8 +82,7 @@ func TestQueueConversions(t *testing.T) {
 }
 
 func TestNodeMapConversion(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	cn := &agscheduler.ClusterNode{}
 	scheduler := &agscheduler.Scheduler{}
