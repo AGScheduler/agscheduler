@@ -69,7 +69,8 @@ type Queue interface {
 
 // QueueCloser optionally releases resources acquired by Init without deleting
 // queued data. It is not part of Queue to keep this lifecycle extension
-// backward compatible for existing queue implementations.
+// backward compatible for existing queue implementations. Close must be safe
+// to call more than once.
 type QueueCloser interface {
 	Close() error
 }

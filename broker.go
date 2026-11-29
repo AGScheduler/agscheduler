@@ -38,6 +38,11 @@ type QueuePkg struct {
 	Workers int
 }
 
+type namedQueue struct {
+	name  string
+	queue Queue
+}
+
 // Initialization functions for each broker,
 // called when the scheduler run `SetBroker`.
 func (b *Broker) init(ctx context.Context) error {
@@ -52,34 +57,18 @@ func (b *Broker) init(ctx context.Context) error {
 	}
 	sort.Strings(names)
 
-	attempted := make([]struct {
-		name  string
-		queue Queue
-	}, 0, len(names))
+	attempted := make([]namedQueue, 0, len(names))
 	for _, name := range names {
 		qPkg := b.Queues[name]
-		attempted = append(attempted, struct {
-			name  string
-			queue Queue
-		}{name: name, queue: qPkg.Queue})
+		attempted = append(attempted, namedQueue{name: name, queue: qPkg.Queue})
 		if err := qPkg.Queue.Init(workerCtx); err != nil {
 			cancel()
 			b.workerCtx = nil
 			b.workerCancel = nil
 
 			errs := []error{fmt.Errorf("initialize queue `%s`: %w", name, err)}
-			for i := len(attempted) - 1; i >= 0; i-- {
-				attemptedQueue := attempted[i]
-				closer, ok := attemptedQueue.queue.(QueueCloser)
-				if !ok {
-					continue
-				}
-				if closeErr := closer.Close(); closeErr != nil {
-					errs = append(errs, fmt.Errorf(
-						"close queue `%s` after initialization failure: %w",
-						attemptedQueue.name, closeErr,
-					))
-				}
+			if closeErr := closeQueues(attempted); closeErr != nil {
+				errs = append(errs, closeErr)
 			}
 			return errors.Join(errs...)
 		}
@@ -90,7 +79,27 @@ func (b *Broker) init(ctx context.Context) error {
 	}
 
 	b.workerCancel = cancel
+	context.AfterFunc(workerCtx, func() {
+		if err := closeQueues(attempted); err != nil {
+			slog.Error(fmt.Sprintf("Broker close queues error: %s", err))
+		}
+	})
 	return nil
+}
+
+func closeQueues(queues []namedQueue) error {
+	var errs []error
+	for i := len(queues) - 1; i >= 0; i-- {
+		queue := queues[i]
+		closer, ok := queue.queue.(QueueCloser)
+		if !ok {
+			continue
+		}
+		if err := closer.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("close queue `%s`: %w", queue.name, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (b *Broker) startWorkers() {

@@ -3,6 +3,7 @@ package agscheduler
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func (q *ackTrackingQueue) Clear() error            { return nil }
 type initResultQueue struct {
 	initCtx chan context.Context
 	initErr error
-	closed  bool
+	closed  atomic.Bool
 }
 
 func (q *initResultQueue) Name() string { return "init-result" }
@@ -40,7 +41,7 @@ func (q *initResultQueue) PullJob() <-chan QueueMessage { return nil }
 func (q *initResultQueue) CountJobs() (int, error)      { return 0, nil }
 func (q *initResultQueue) Clear() error                 { return nil }
 func (q *initResultQueue) Close() error {
-	q.closed = true
+	q.closed.Store(true)
 	return nil
 }
 
@@ -145,8 +146,8 @@ func TestSchedulerSetBrokerFailureCancelsInitialization(t *testing.T) {
 	assert.Nil(t, broker.scheduler)
 	assert.Nil(t, broker.workerCtx)
 	assert.Nil(t, broker.workerCancel)
-	assert.True(t, initializedQueue.closed)
-	assert.True(t, failingQueue.closed)
+	assert.True(t, initializedQueue.closed.Load())
+	assert.True(t, failingQueue.closed.Load())
 
 	initCtx := <-initializedQueue.initCtx
 	select {
@@ -155,6 +156,22 @@ func TestSchedulerSetBrokerFailureCancelsInitialization(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Broker initialization context was not canceled")
 	}
+}
+
+func TestBrokerContextCancellationClosesQueues(t *testing.T) {
+	queue := &initResultQueue{}
+	broker := &Broker{
+		Queues: map[string]QueuePkg{
+			"default": {Queue: queue},
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+
+	assert.NoError(t, broker.init(ctx))
+	assert.False(t, queue.closed.Load())
+
+	cancel()
+	assert.Eventually(t, queue.closed.Load, time.Second, 10*time.Millisecond)
 }
 
 var (
