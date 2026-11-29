@@ -1,7 +1,6 @@
 package stores
 
 import (
-	"sort"
 	"time"
 
 	"github.com/agscheduler/agscheduler"
@@ -78,13 +77,13 @@ func (s *MemoryStore) GetNextRunTime() (time.Time, error) {
 		return time.Time{}, nil
 	}
 
-	js, err := s.GetAllJobs()
-	if err != nil {
-		return time.Time{}, nil
+	nextRunTimeMin := s.jobs[0].NextRunTime
+	for _, j := range s.jobs[1:] {
+		if j.NextRunTime.Before(nextRunTimeMin) {
+			nextRunTimeMin = j.NextRunTime
+		}
 	}
-	sort.Sort(agscheduler.JobSlice(js))
 
-	nextRunTimeMin := js[0].NextRunTime
 	return nextRunTimeMin, nil
 }
 
