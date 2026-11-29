@@ -32,6 +32,8 @@ type MqttQueue struct {
 	size int
 	jobC chan agscheduler.QueueMessage
 	ctx  context.Context
+
+	subscribedTopic string
 }
 
 func (q *MqttQueue) Name() string {
@@ -57,6 +59,7 @@ func (q *MqttQueue) Init(ctx context.Context) error {
 	if t := q.Cli.Subscribe(topic, 2, q.handleMessage); t.Wait() && t.Error() != nil {
 		return fmt.Errorf("failed to subscribe `%s`: %s", t, t.Error())
 	}
+	q.subscribedTopic = topic
 
 	return nil
 }
@@ -78,6 +81,19 @@ func (q *MqttQueue) CountJobs() (int, error) {
 }
 
 func (q *MqttQueue) Clear() error {
+	return nil
+}
+
+// Close releases the shared subscription without deleting any queued data.
+func (q *MqttQueue) Close() error {
+	if q.subscribedTopic == "" {
+		return nil
+	}
+	topic := q.subscribedTopic
+	q.subscribedTopic = ""
+	if t := q.Cli.Unsubscribe(topic); t.Wait() && t.Error() != nil {
+		return fmt.Errorf("failed to unsubscribe `%s`: %s", topic, t.Error())
+	}
 	return nil
 }
 

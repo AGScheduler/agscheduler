@@ -126,3 +126,22 @@ func TestMqttQueueCustomSharedGroup(t *testing.T) {
 
 	adaptertest.RunQueue(t, broker)
 }
+
+func TestMqttQueueCloseUnsubscribes(t *testing.T) {
+	opts := mqtt.NewClientOptions().AddBroker("tcp://127.0.0.1:1883")
+	c := mqtt.NewClient(opts)
+	token := c.Connect()
+	token.Wait()
+	assert.NoError(t, token.Error())
+	defer c.Disconnect(250)
+
+	queue := &MqttQueue{
+		Cli:         c,
+		TopicPrefix: "$share/agscheduler-close-test/",
+		Topic:       "test_topic",
+	}
+	assert.NoError(t, queue.Init(t.Context()))
+	assert.NotEmpty(t, queue.subscribedTopic)
+	assert.NoError(t, queue.Close())
+	assert.Empty(t, queue.subscribedTopic)
+}

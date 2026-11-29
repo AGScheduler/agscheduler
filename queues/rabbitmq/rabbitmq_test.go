@@ -44,4 +44,5 @@ func TestRabbitMQQueue(t *testing.T) {
 	}
 
 	adaptertest.RunQueue(t, broker)
+	assert.NoError(t, rmq.Close())
 }

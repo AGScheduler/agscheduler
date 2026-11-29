@@ -208,9 +208,19 @@ func (q *RabbitMQQueue) Clear() error {
 	if err != nil {
 		return err
 	}
-	_ = q.ch.Close()
+	_ = q.Close()
 
 	return nil
+}
+
+// Close releases the AMQP channel without deleting queue or exchange data.
+func (q *RabbitMQQueue) Close() error {
+	if q.ch == nil {
+		return nil
+	}
+	ch := q.ch
+	q.ch = nil
+	return ch.Close()
 }
 
 func (q *RabbitMQQueue) handleMessage(ctx context.Context) {

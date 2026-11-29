@@ -25,6 +25,7 @@ func (q *ackTrackingQueue) Clear() error            { return nil }
 type initResultQueue struct {
 	initCtx chan context.Context
 	initErr error
+	closed  bool
 }
 
 func (q *initResultQueue) Name() string { return "init-result" }
@@ -38,6 +39,10 @@ func (q *initResultQueue) PushJob([]byte) error         { return nil }
 func (q *initResultQueue) PullJob() <-chan QueueMessage { return nil }
 func (q *initResultQueue) CountJobs() (int, error)      { return 0, nil }
 func (q *initResultQueue) Clear() error                 { return nil }
+func (q *initResultQueue) Close() error {
+	q.closed = true
+	return nil
+}
 
 type brokerTestStore struct {
 	jobs []Job
@@ -140,6 +145,8 @@ func TestSchedulerSetBrokerFailureCancelsInitialization(t *testing.T) {
 	assert.Nil(t, broker.scheduler)
 	assert.Nil(t, broker.workerCtx)
 	assert.Nil(t, broker.workerCancel)
+	assert.True(t, initializedQueue.closed)
+	assert.True(t, failingQueue.closed)
 
 	initCtx := <-initializedQueue.initCtx
 	select {

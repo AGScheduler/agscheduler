@@ -67,6 +67,13 @@ type Queue interface {
 	Clear() error
 }
 
+// QueueCloser optionally releases resources acquired by Init without deleting
+// queued data. It is not part of Queue to keep this lifecycle extension
+// backward compatible for existing queue implementations.
+type QueueCloser interface {
+	Close() error
+}
+
 // QueueMessage represents one delivery from a queue.
 // Ack should be called after the job has been handled and may be nil.
 // Nack should make the delivery available for another attempt and may be nil.

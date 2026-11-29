@@ -2,6 +2,7 @@ package agscheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand"
@@ -51,13 +52,36 @@ func (b *Broker) init(ctx context.Context) error {
 	}
 	sort.Strings(names)
 
+	attempted := make([]struct {
+		name  string
+		queue Queue
+	}, 0, len(names))
 	for _, name := range names {
 		qPkg := b.Queues[name]
+		attempted = append(attempted, struct {
+			name  string
+			queue Queue
+		}{name: name, queue: qPkg.Queue})
 		if err := qPkg.Queue.Init(workerCtx); err != nil {
 			cancel()
 			b.workerCtx = nil
 			b.workerCancel = nil
-			return fmt.Errorf("initialize queue `%s`: %w", name, err)
+
+			errs := []error{fmt.Errorf("initialize queue `%s`: %w", name, err)}
+			for i := len(attempted) - 1; i >= 0; i-- {
+				attemptedQueue := attempted[i]
+				closer, ok := attemptedQueue.queue.(QueueCloser)
+				if !ok {
+					continue
+				}
+				if closeErr := closer.Close(); closeErr != nil {
+					errs = append(errs, fmt.Errorf(
+						"close queue `%s` after initialization failure: %w",
+						attemptedQueue.name, closeErr,
+					))
+				}
+			}
+			return errors.Join(errs...)
 		}
 		if qPkg.Workers <= 0 {
 			qPkg.Workers = 2
