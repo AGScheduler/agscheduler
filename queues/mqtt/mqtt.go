@@ -74,8 +74,6 @@ func (q *MqttQueue) CountJobs() (int, error) {
 }
 
 func (q *MqttQueue) Clear() error {
-	defer close(q.jobC)
-
 	return nil
 }
 

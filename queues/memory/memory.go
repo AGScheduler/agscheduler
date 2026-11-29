@@ -45,7 +45,11 @@ func (q *MemoryQueue) CountJobs() (int, error) {
 }
 
 func (q *MemoryQueue) Clear() error {
-	defer close(q.jobC)
-
-	return nil
+	for {
+		select {
+		case <-q.jobC:
+		default:
+			return nil
+		}
+	}
 }

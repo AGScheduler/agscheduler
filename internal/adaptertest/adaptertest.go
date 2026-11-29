@@ -338,11 +338,13 @@ func (q *testQueue) PullJob() <-chan agscheduler.QueueMessage { return q.jobs }
 func (q *testQueue) CountJobs() (int, error)                  { return len(q.jobs), nil }
 
 func (q *testQueue) Clear() error {
-	if q.jobs != nil {
-		close(q.jobs)
-		q.jobs = nil
+	for {
+		select {
+		case <-q.jobs:
+		default:
+			return nil
+		}
 	}
-	return nil
 }
 
 type testBackend struct {

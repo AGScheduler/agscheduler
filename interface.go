@@ -61,7 +61,9 @@ type Queue interface {
 	//  @return -1, nil, if the queue does not support this feature or error.
 	CountJobs() (int, error)
 
-	// Clear all resources bound to this queue.
+	// Clear queued jobs and resources bound to this queue.
+	// Consumers are stopped by canceling the context passed to Init.
+	// Clear must not close the channel returned by PullJob.
 	Clear() error
 }
 
