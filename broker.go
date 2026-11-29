@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"slices"
+	"sort"
 	"sync"
 	"time"
 )
@@ -19,8 +20,9 @@ type Broker struct {
 	// Bind to each other and the Scheduler.
 	scheduler *Scheduler
 
-	workerCtx context.Context
-	workersM  sync.Mutex
+	workerCtx    context.Context
+	workerCancel context.CancelFunc
+	workersM     sync.Mutex
 
 	workersRunning  bool
 	workersStopping bool
@@ -40,10 +42,22 @@ type QueuePkg struct {
 func (b *Broker) init(ctx context.Context) error {
 	slog.Info("Broker init...")
 
-	b.workerCtx = ctx
-	for name, qPkg := range b.Queues {
-		if err := qPkg.Queue.Init(ctx); err != nil {
-			return err
+	workerCtx, cancel := context.WithCancel(ctx)
+	b.workerCtx = workerCtx
+
+	names := make([]string, 0, len(b.Queues))
+	for name := range b.Queues {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		qPkg := b.Queues[name]
+		if err := qPkg.Queue.Init(workerCtx); err != nil {
+			cancel()
+			b.workerCtx = nil
+			b.workerCancel = nil
+			return fmt.Errorf("initialize queue `%s`: %w", name, err)
 		}
 		if qPkg.Workers <= 0 {
 			qPkg.Workers = 2
@@ -51,6 +65,7 @@ func (b *Broker) init(ctx context.Context) error {
 		b.Queues[name] = qPkg
 	}
 
+	b.workerCancel = cancel
 	return nil
 }
 

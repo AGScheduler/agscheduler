@@ -2,6 +2,7 @@ package agscheduler
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -20,6 +21,23 @@ func (q *ackTrackingQueue) PullJob() <-chan QueueMessage {
 }
 func (q *ackTrackingQueue) CountJobs() (int, error) { return len(q.deliveries), nil }
 func (q *ackTrackingQueue) Clear() error            { return nil }
+
+type initResultQueue struct {
+	initCtx chan context.Context
+	initErr error
+}
+
+func (q *initResultQueue) Name() string { return "init-result" }
+func (q *initResultQueue) Init(ctx context.Context) error {
+	if q.initCtx != nil {
+		q.initCtx <- ctx
+	}
+	return q.initErr
+}
+func (q *initResultQueue) PushJob([]byte) error         { return nil }
+func (q *initResultQueue) PullJob() <-chan QueueMessage { return nil }
+func (q *initResultQueue) CountJobs() (int, error)      { return 0, nil }
+func (q *initResultQueue) Clear() error                 { return nil }
 
 type brokerTestStore struct {
 	jobs []Job
@@ -103,6 +121,33 @@ func preserveFuncMap(t *testing.T) {
 
 		FuncMap = original
 	})
+}
+
+func TestSchedulerSetBrokerFailureCancelsInitialization(t *testing.T) {
+	initializedQueue := &initResultQueue{initCtx: make(chan context.Context, 1)}
+	failingQueue := &initResultQueue{initErr: errors.New("queue init failed")}
+	broker := &Broker{
+		Queues: map[string]QueuePkg{
+			"a-initialized": {Queue: initializedQueue},
+			"z-failing":     {Queue: failingQueue},
+		},
+	}
+	scheduler := &Scheduler{}
+
+	err := scheduler.SetBroker(context.Background(), broker)
+	assert.ErrorContains(t, err, "queue init failed")
+	assert.Nil(t, scheduler.broker)
+	assert.Nil(t, broker.scheduler)
+	assert.Nil(t, broker.workerCtx)
+	assert.Nil(t, broker.workerCancel)
+
+	initCtx := <-initializedQueue.initCtx
+	select {
+	case <-initCtx.Done():
+		assert.ErrorIs(t, initCtx.Err(), context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("Broker initialization context was not canceled")
+	}
 }
 
 var (
