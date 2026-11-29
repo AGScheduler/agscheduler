@@ -286,7 +286,6 @@ func checkCoreRuntime(root string) {
 	}
 
 	allowed := map[string]struct{}{
-		"github.com/google/uuid":          {},
 		"github.com/gorhill/cronexpr":     {},
 		"github.com/sony/sonyflake":       {},
 		"github.com/sony/sonyflake/types": {},

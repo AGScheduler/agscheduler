@@ -2,15 +2,14 @@ package agscheduler
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // constant indicating a job's type
@@ -95,7 +94,8 @@ func (js JobSlice) Less(i, j int) bool { return js[i].NextRunTime.Before(js[j].N
 func (js JobSlice) Swap(i, j int)      { js[i], js[j] = js[j], js[i] }
 
 func (j *Job) setId() {
-	j.Id = strings.ReplaceAll(uuid.New().String(), "-", "")[:16]
+	u := uuid.New()
+	j.Id = hex.EncodeToString(u[:8])
 }
 
 // Initialization functions for each job,
