@@ -5,6 +5,9 @@ COVERAGE_DIR := $(CURDIR)/coverage
 # These modules have no local tests; tests/integration instruments them below.
 INTEGRATION_COVERAGE_PKGS := github.com/agscheduler/agscheduler/backends/gorm,github.com/agscheduler/agscheduler/stores/gorm
 BUILD_MODULES := ./backends/gorm ./examples ./services/proto ./stores/gorm
+CLUSTER_CI_BIN := /tmp/agscheduler-cluster-ci
+CLUSTER_CI_LOG := /tmp/agscheduler-cluster-ci.log
+CLUSTER_CI_PID := /tmp/agscheduler-cluster-ci.pid
 TEST_EXCLUDE ?=
 TEST_VERBOSE ?= 1
 COVERAGE_DETAILS ?= 1
@@ -67,21 +70,23 @@ lint:
 
 .PHONY: up-cluster-ci-service
 up-cluster-ci-service:
-	go run examples/cluster/cluster_node/main.go -e 127.0.0.1:36680 -egr 127.0.0.1:36660 -eh 127.0.0.1:36670 &
+	go build -o $(CLUSTER_CI_BIN) examples/cluster/cluster_node/main.go
+	nohup $(CLUSTER_CI_BIN) -e 127.0.0.1:36680 -egr 127.0.0.1:36660 -eh 127.0.0.1:36670 >$(CLUSTER_CI_LOG) 2>&1 & echo $$! >$(CLUSTER_CI_PID)
 
 .PHONY: wait-cluster-ci-service
 wait-cluster-ci-service:
-	./ci/wait-for-it.sh 127.0.0.1:36680 -s -t 120 >/dev/null
+	@./ci/wait-for-it.sh 127.0.0.1:36680 -s -t 120 >/dev/null || { cat $(CLUSTER_CI_LOG); exit 1; }
 
 .PHONY: down-cluster-ci-service
 down-cluster-ci-service:
-	ps -ef | grep "main -e 127.0.0.1:36680 -egr 127.0.0.1:36660 -eh 127.0.0.1:36670" \
-	| grep -v grep | awk '{print $$2}' | xargs kill 2>/dev/null | echo "down-cluster-ci-service"
+	@if [ -f "$(CLUSTER_CI_PID)" ]; then \
+		kill "$$(cat "$(CLUSTER_CI_PID)")" 2>/dev/null || true; \
+	fi
+	@rm -f "$(CLUSTER_CI_PID)" "$(CLUSTER_CI_BIN)" "$(CLUSTER_CI_LOG)"
 
 .PHONY: down-cluster-ci-service_second
 down-cluster-ci-service_second:
-	ps -ef | grep "main -e 127.0.0.1:36680 -egr 127.0.0.1:36660 -eh 127.0.0.1:36670" \
-	| grep -v grep | awk '{print $$2}' | xargs kill 2>/dev/null | echo "down-cluster-ci-service-second"
+	$(MAKE) down-cluster-ci-service
 
 .PHONY: test
 test: down-cluster-ci-service up-cluster-ci-service wait-cluster-ci-service wait-ci-services
