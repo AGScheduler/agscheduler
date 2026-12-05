@@ -4,6 +4,19 @@ MODULES := $(shell awk '!/^[[:space:]]*(#|$$)/ { print ($$0 == "." ? "." : "./" 
 COVERAGE_DIR := $(CURDIR)/coverage
 # These modules have no local tests; tests/integration instruments them below.
 INTEGRATION_COVERAGE_PKGS := github.com/agscheduler/agscheduler/backends/gorm,github.com/agscheduler/agscheduler/stores/gorm
+BUILD_MODULES := ./backends/gorm ./examples ./services/proto ./stores/gorm
+TEST_EXCLUDE ?=
+TEST_VERBOSE ?= 1
+COVERAGE_DETAILS ?= 1
+LINT_VERBOSE ?= 1
+TEST_FLAGS := -count=1 -timeout=120s
+ifeq ($(TEST_VERBOSE),1)
+TEST_FLAGS += -v
+endif
+LINT_FLAGS := --timeout=15m
+ifeq ($(LINT_VERBOSE),1)
+LINT_FLAGS += -v
+endif
 
 .PHONY: install
 install:
@@ -49,13 +62,16 @@ isort-check:
 lint:
 	for module in $(MODULES); do \
 		echo "Linting $$module"; \
-		(cd $$module && golangci-lint run --timeout=15m -v) || exit $$?; \
+		(cd $$module && golangci-lint run $(LINT_FLAGS)) || exit $$?; \
 	done
 
 .PHONY: up-cluster-ci-service
 up-cluster-ci-service:
 	go run examples/cluster/cluster_node/main.go -e 127.0.0.1:36680 -egr 127.0.0.1:36660 -eh 127.0.0.1:36670 &
-	sleep 2s
+
+.PHONY: wait-cluster-ci-service
+wait-cluster-ci-service:
+	./ci/wait-for-it.sh 127.0.0.1:36680 -s -t 120 >/dev/null
 
 .PHONY: down-cluster-ci-service
 down-cluster-ci-service:
@@ -68,34 +84,41 @@ down-cluster-ci-service_second:
 	| grep -v grep | awk '{print $$2}' | xargs kill 2>/dev/null | echo "down-cluster-ci-service-second"
 
 .PHONY: test
-test: down-cluster-ci-service up-cluster-ci-service wait-ci-services
+test: down-cluster-ci-service up-cluster-ci-service wait-cluster-ci-service wait-ci-services
 	mkdir -p $(COVERAGE_DIR)
-	for module in $(MODULES); do \
+	for module in $(filter-out $(TEST_EXCLUDE),$(MODULES)); do \
 		echo "Testing $$module"; \
 		profile="$(COVERAGE_DIR)/$$(printf '%s' "$$module" | tr '/.' '__').out"; \
 		rm -f "$$profile" "$${profile%.out}.html"; \
 		case "$$module" in \
 			./backends/gorm|./stores/gorm) \
 				echo "Compiling $$module; coverage is collected by tests/integration"; \
-				(cd "$$module" && go test -count=1 -timeout 120s ./... -v) || exit $$?; \
+				(cd "$$module" && go test $(TEST_FLAGS) ./...) || exit $$?; \
 				continue ;; \
 			./examples|./services/proto) \
 				echo "Compiling $$module; excluded from coverage"; \
-				(cd "$$module" && go test -count=1 -timeout 120s ./... -v) || exit $$?; \
+				(cd "$$module" && go test $(TEST_FLAGS) ./...) || exit $$?; \
 				continue ;; \
 		esac; \
 		if [ "$$module" = "./tests/integration" ]; then \
-			(cd "$$module" && go test -count=1 -timeout 120s -covermode=set -coverprofile="$$profile" -coverpkg="$(INTEGRATION_COVERAGE_PKGS)" ./... -v) || exit $$?; \
+			(cd "$$module" && go test $(TEST_FLAGS) -covermode=set -coverprofile="$$profile" -coverpkg="$(INTEGRATION_COVERAGE_PKGS)" ./...) || exit $$?; \
 		else \
-			(cd "$$module" && go test -count=1 -timeout 120s -covermode=set -coverprofile="$$profile" ./... -v) || exit $$?; \
+			(cd "$$module" && go test $(TEST_FLAGS) -covermode=set -coverprofile="$$profile" ./...) || exit $$?; \
 		fi; \
 		./scripts/filter-coverage.sh "$$profile"; \
-		if [ -s "$$profile" ]; then \
+		if [ -s "$$profile" ] && [ "$(COVERAGE_DETAILS)" = "1" ]; then \
 			go tool cover -func=$$profile; \
 			go tool cover -html=$$profile -o $${profile%.out}.html; \
 		fi; \
 	done
 	$(MAKE) down-cluster-ci-service_second
+
+.PHONY: build-check
+build-check:
+	for module in $(BUILD_MODULES); do \
+		echo "Building $$module"; \
+		(cd "$$module" && go test $(TEST_FLAGS) ./...) || exit $$?; \
+	done
 
 .PHONY: check-deps
 check-deps:
