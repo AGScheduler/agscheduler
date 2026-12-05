@@ -54,15 +54,34 @@ type Queue interface {
 	// Push job to this queue.
 	PushJob(bJ []byte) error
 
-	// Pull job from this queue.
-	PullJob() <-chan []byte
+	// Pull job deliveries from this queue.
+	PullJob() <-chan QueueMessage
 
 	// Count the number of jobs in this queue.
 	//  @return -1, nil, if the queue does not support this feature or error.
 	CountJobs() (int, error)
 
-	// Clear all resources bound to this queue.
+	// Clear queued jobs and resources bound to this queue.
+	// Consumers are stopped by canceling the context passed to Init.
+	// Clear must not close the channel returned by PullJob.
 	Clear() error
+}
+
+// QueueCloser optionally releases resources acquired by Init without deleting
+// queued data. It is not part of Queue to keep this lifecycle extension
+// backward compatible for existing queue implementations. Close must be safe
+// to call more than once.
+type QueueCloser interface {
+	Close() error
+}
+
+// QueueMessage represents one delivery from a queue.
+// Ack should be called after the job has been handled and may be nil.
+// Nack should make the delivery available for another attempt and may be nil.
+type QueueMessage struct {
+	Body []byte
+	Ack  func() error
+	Nack func() error
 }
 
 // Defines the interface that each backend must implement.

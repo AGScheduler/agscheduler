@@ -7,29 +7,41 @@ on:
     branches: ["main", "test", "dev"]
   workflow_dispatch:
 
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  checks:
 
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
-        go-version: [1.25.x]
+        go-version: [1.27.x]
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v7
 
     - name: Set up Go
-      uses: actions/setup-go@v6
+      uses: actions/setup-go@v7
       with:
         go-version: ${{ matrix.go-version }}
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
 
-    - name: Start external services
+    - name: Install formatting tool
       run: |
-        make up-ci-services
-  
-    - name: Install dependencies
+        go install golang.org/x/tools/cmd/goimports@v0.53.0
+
+    - name: Tidy modules
       run: |
-        make install
+        make tidy
+
+    - name: Check dependency file drift
+      run: |
+        git diff --exit-code -- '**/go.mod' '**/go.sum' go.work go.work.sum
 
     - name: Format with gofmt
       run: |
@@ -39,18 +51,98 @@ jobs:
       run: |
         make isort-check
 
+    - name: Check module dependency boundaries
+      run: |
+        make check-deps
+
+  lint:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        go-version: [1.27.x]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ matrix.go-version }}
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
+
+    - name: Install linter
+      run: |
+        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
+    - name: Restore golangci-lint cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/golangci-lint
+        key: golangci-lint-${{ runner.os }}-${{ hashFiles('go.work.sum', '**/go.sum') }}
+
     - name: Lint with golangci-lint
       run: |
-        make lint
+        make lint LINT_VERBOSE=0
+
+  build:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        go-version: [1.27.x]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ matrix.go-version }}
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
+
+    - name: Compile examples and adapters without local tests
+      run: |
+        make build-check TEST_VERBOSE=0
+
+  test:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        go-version: [1.27.x]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ matrix.go-version }}
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
+
+    - name: Start external services
+      run: |
+        make up-ci-services
 
     - name: Test with go test
       run: |
-        ./ci/wait-for-it.sh 127.0.0.1:3306 -s -t 60
-        sleep 10
-        make test
+        make test TEST_VERBOSE=0 COVERAGE_DETAILS=0 \
+          TEST_EXCLUDE='./backends/gorm ./examples ./services/proto ./stores/gorm'
 
     - name: Upload coverage reports to Codecov
-      uses: codecov/codecov-action@v5
+      uses: codecov/codecov-action@v7
+      with:
+        files: coverage/*.out
       env:
         fail_ci_if_error: true
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
